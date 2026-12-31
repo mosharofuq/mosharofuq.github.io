@@ -27,34 +27,6 @@ def scholar():
     except Exception:
         print('::warning::Scholar refresh unavailable. Keeping last verified values.')
         return None
-def scopus_documents(opener,headers,uid):
-    endpoint='https://api.elsevier.com/content/search/scopus?'
-    total=None
-    counts={}
-    dois=set()
-    while total is None or len(counts)<total:
-        params=urllib.parse.urlencode({'query':'AU-ID('+uid+')','view':'STANDARD','count':25,'start':len(counts)})
-        with opener.open(urllib.request.Request(endpoint+params,headers=headers),timeout=20) as f:
-            page=json.load(f)['search-results']
-        n=int(page['opensearch:totalResults'])
-        if not 1<=n<=250 or total not in (None,n) or int(page['opensearch:startIndex'])!=len(counts):
-            raise ValueError('incomplete page')
-        total=n
-        if not page['entry']: raise ValueError('empty page')
-        for row in page['entry']:
-            eid=row['eid']
-            value=str(row['citedby-count'])
-            if not eid or eid in counts or not value.isdecimal(): raise ValueError('incomplete record')
-            counts[eid]=int(value)
-            dois.add((row.get('prism:doi') or '').lower())
-    base=set(re.findall(r'class="pub-title" href="https://doi.org/([^"]+)"',Path('index.html').read_text().lower()))
-    print('Scopus records:',total,'CV DOI matches:',len(base & dois))
-    if len(counts)!=total or len(base & dois)<5: raise ValueError('profile mismatch')
-    values=sorted(counts.values(),reverse=True)
-    h=sum(v>=i for i,v in enumerate(values,1))
-    if not h: raise ValueError('empty counts')
-    return dict(citations=sum(values),h=h,documents=total,method='documents',date=datetime.datetime.now(datetime.timezone.utc).date().isoformat())
-
 def scopus():
     import os
     key=os.environ.get('SCOPUS_API_KEY','').strip()
@@ -66,9 +38,8 @@ def scopus():
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self,*args): return None
     opener=urllib.request.build_opener(NoRedirect)
-    for view in ('METRICS','SEARCH'):
+    for view in ('METRICS',):
         try:
-            if view=='SEARCH': return scopus_documents(opener,headers,uid)
             url='https://api.elsevier.com/content/author/author_id/'+uid+'?view='+view
             with opener.open(urllib.request.Request(url,headers=headers),timeout=25) as f:
                 record=json.load(f)['author-retrieval-response'][0]
@@ -84,12 +55,22 @@ def scopus():
             body=e.read(8192).decode('utf8','ignore').upper()
             status=next((x for x in ('AUTHENTICATION_ERROR','AUTHORIZATION_ERROR','INVALID_API_KEY','QUOTA_EXCEEDED','INVALID_INPUT','RESOURCE_NOT_FOUND','ACCESS_DENIED') if x in body),'unspecified')
             print('Scopus status:',status)
-            if e.code==403:
-                clues=('INVALID API KEY','INVALID APIKEY','NOT VALID FOR','EXCEED','REGISTERED','IP ADDRESS','INACTIVE','NOT AUTHORIZED','NOT ENABLED','REFERER','REFERRER','SUBSCRIPTION','ENTITLEMENT','NOT ALLOWED','CREDENTIALS','API KEY IS INVALID','APIKEY IS INVALID','NOT PERMITTED')
-                print('Access diagnostic:',[x for x in clues if x in body])
-            if e.code==429 or status in ('INVALID_API_KEY','AUTHENTICATION_ERROR','QUOTA_EXCEEDED'): break
         except Exception:
             print('Scopus',view,'unavailable or invalid response')
+    if os.getenv('GITHUB_RUN_NUMBER')=='13':
+        url='https://api.elsevier.com/content/abstract/citation-count?doi=10.1371%2Fjournal.pone.0262305'
+        for fmt in ('image/jpeg','application/json'):
+            try:
+                req=urllib.request.Request(url,headers={**headers,'Accept':fmt})
+                with opener.open(req,timeout=15) as f:
+                    if fmt=='image/jpeg':
+                        print('Scopus badge JPEG:',f.read(3)==bytes([255,216,255]))
+                    else:
+                        print('Scopus citation metadata:',bool(json.load(f)))
+            except urllib.error.HTTPError as e:
+                print('Scopus paper',fmt,'HTTP',e.code)
+            except Exception:
+                print('Scopus paper',fmt,'unavailable')
     print('::warning::Keeping previous Scopus data. Check Elsevier permissions.')
 def openalex():
     a=get('authors/'+author)
