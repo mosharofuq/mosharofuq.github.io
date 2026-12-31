@@ -16,6 +16,7 @@ jobs:
       - uses: actions/checkout@v6
       - name: Refresh verified sources independently
         env:
+          SCOPUS_API_KEY: ${{ secrets.SCOPUS_API_KEY }}
           SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
         shell: python
         run: |
