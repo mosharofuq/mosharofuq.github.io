@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-31",
+  "citations": 656,
+  "h": 15,
+  "extra": [
+    {
+      "doi": "10.12688/f1000research.109496.1",
+      "title": "Case Report: Acute myocardial infarction with acute left ventricular failure and acute renal damage following mRNA-1273 vaccination: Possible adverse effect of COVID-19 vaccination?",
+      "year": 2022,
+      "journal": "F1000Research",
+      "authors": "Mohammad Ali Hossain, Md. Utba Rashid, Sabrina Yesmin Barsha, Md. Abdullah Saeed Khan, …, Mosharop Hossian, et al.",
+      "first": false
+    },
+    {
+      "doi": "10.12688/f1000research.108664.1",
+      "title": "Internet addiction during COVID-19 restricted movement period: A cross-sectional study from Bangladesh",
+      "year": 2022,
+      "journal": "F1000Research",
+      "authors": "Anika Tasneem Chowdhury, Saleka Raihana Siddiquea, Lamisa Rahman, Mosharop Hossian, et al.",
+      "first": false
+    },
+    {
+      "doi": "10.20935/al1565",
+      "title": "Electronic Medical Record and Electronic Health Record have potential to improve quality of care",
+      "year": 2021,
+      "journal": "Academia Letters",
+      "authors": "Mosharop Hossian",
+      "first": true
+    }
+  ]
+}
