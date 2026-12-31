@@ -1,3 +1,4 @@
+import urllib.error
 import json, datetime, re, urllib.request, urllib.parse, time
 from pathlib import Path
 author = 'A5036848898'
@@ -26,7 +27,36 @@ def scholar():
     except Exception:
         print('::warning::Scholar refresh unavailable. Keeping last verified values.')
         return None
-def main():
+def scopus():
+    import os
+    key=os.environ.get('SCOPUS_API_KEY','').strip()
+    if not key:
+        print('Scopus pending SCOPUS_API_KEY')
+        return
+    uid='57225206160'
+    headers={'Accept':'application/json','X-ELS-APIKey':key}
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self,*args): return None
+    opener=urllib.request.build_opener(NoRedirect)
+    for view in ('METRICS','ENHANCED'):
+        try:
+            url='https://api.elsevier.com/content/author/author_id/'+uid+'?view='+view
+            with opener.open(urllib.request.Request(url,headers=headers),timeout=25) as f:
+                record=json.load(f)['author-retrieval-response'][0]
+            core=record['coredata']
+            if str(core['dc:identifier']).split(':')[-1]!=uid: raise ValueError()
+            c=int(str(core['citation-count']))
+            h=int(str(record.get('h-index',core.get('h-index'))))
+            if h<1 or c<h*h: raise ValueError()
+            print('Scopus author metrics refreshed')
+            return dict(citations=c,h=h,date=datetime.datetime.now(datetime.timezone.utc).date().isoformat())
+        except urllib.error.HTTPError as e:
+            print('Scopus',view,'HTTP',e.code)
+            if e.code in (401,429): break
+        except Exception:
+            print('Scopus',view,'unavailable or invalid response')
+    print('::warning::Keeping previous Scopus data. Check Elsevier permissions.')
+def openalex():
     a=get('authors/'+author)
     assert ident(a['orcid'])==orcid and ident(a['id'])==author
     data=get('works?filter=author.id:'+author+'&per_page=100&sort=publication_date:desc&select=doi,display_name,authorships,publication_year,primary_location,type,is_retracted')
@@ -53,7 +83,18 @@ def main():
     print('CV DOI matches:',len(matches),'Additional journal records:',len(rows))
     result=dict(date=datetime.datetime.now(datetime.timezone.utc).date().isoformat(),citations=a['cited_by_count'],h=a['summary_stats']['h_index'],extra=rows)
     assert all(isinstance(result[k],int) and result[k]>=0 for k in ('citations','h'))
+    return result
+
+def main():
     previous=json.loads(Path('metrics.json').read_text()) if Path('metrics.json').exists() else {}
+    try:
+        result=openalex()
+    except Exception:
+        if not previous: raise
+        print('::warning::Keeping previous OpenAlex data.')
+        result=previous.copy()
+    sc=scopus() or previous.get('scopus')
+    if sc: result['scopus']=sc
     saved=scholar() or previous.get('scholar')
     if saved: result['scholar']=saved
     Path('metrics.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')
