@@ -1,4 +1,4 @@
-name: Refresh OpenAlex metrics
+name: Refresh research metrics
 on:
   schedule:
     - cron: '17 20 * * *'
@@ -13,13 +13,32 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - run: python3 refresh.py
+      - uses: actions/checkout@v6
+      - name: Refresh verified sources independently
+        env:
+          SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
+        shell: python
+        run: |
+          import sys, json, os
+          from pathlib import Path
+          sys.path.insert(0, os.getcwd())
+          import refresh
+          path = Path('metrics.json')
+          try:
+              refresh.main()
+          except Exception as exc:
+              if not path.exists(): raise
+              print('::warning::OpenAlex unavailable, keeping prior data. ' + type(exc).__name__)
+              prior = json.loads(path.read_text())
+              scholar = refresh.scholar()
+              if scholar:
+                  prior['scholar'] = scholar
+                  path.write_text(json.dumps(prior, ensure_ascii=False, indent=2) + '\n')
       - name: Save validated metrics
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add metrics.json
           git diff --cached --quiet && exit 0
-          git commit -m 'Refresh OpenAlex publication metrics'
+          git commit -m 'Refresh research metrics'
           git push
