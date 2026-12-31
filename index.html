@@ -103,9 +103,21 @@ async function syncProfile(){
  byId('sourceLabel').textContent='OpenAlex citations · h-index '+m.h+' ↗';
  byId('citeLink').href='https://openalex.org/authors/A5036848898';
  byId('updated').textContent='CV publication list + OpenAlex journal records · OpenAlex updated '+new Date(m.date+'T00:00:00Z').toLocaleDateString('en-AU',{timeZone:'UTC',dateStyle:'medium'});
+ for(const title of document.querySelectorAll('a.pub-title')){
+  const doi=title.href.slice('https://doi.org/'.length).toLowerCase();
+  const badge=m.badges?.[doi];
+  if(!badge || !/^[/]9j[/][A-Za-z0-9+/=]+$/.test(badge.jpeg) || !(Date.now()-Date.parse(badge.date)<604800000)) continue;
+  const link=document.createElement('a'), img=new Image();
+  link.href='https://www.scopus.com/inward/record.url?doi='+encodeURIComponent(doi)+'&origin=inward';
+  link.target='_blank';link.rel='noopener';link.style.cssText='display:block;width:fit-content;margin-top:7px;line-height:1';
+  img.alt='Citations in Scopus';img.style.cssText='display:block;max-width:100%;height:auto';
+  link.title='View in Scopus · Updated '+badge.date;
+  img.onload=()=>{if(img.naturalWidth>20 && img.naturalHeight>5){link.append(img);title.parentElement.append(link)}};
+  img.src='data:image/jpeg;base64,'+badge.jpeg;
+ }
  const sc=m.scopus;
  if(sc && Number.isInteger(sc.citations) && Number.isInteger(sc.h) && sc.h>0 && sc.citations>=sc.h**2 && Number.isFinite(Date.parse(sc.date))){
-  byId('scopusMetrics').textContent=(sc.method==='documents'?'Calculated from '+sc.documents+' Scopus records · ':'Scopus · ')+sc.citations.toLocaleString('en')+' citations, h-index '+sc.h+' ('+new Date(sc.date+'T00:00:00Z').toLocaleDateString('en-AU',{timeZone:'UTC',dateStyle:'medium'})+') ↗';
+  byId('scopusMetrics').textContent='Scopus · '+sc.citations.toLocaleString('en')+' citations, h-index '+sc.h+' ('+new Date(sc.date+'T00:00:00Z').toLocaleDateString('en-AU',{timeZone:'UTC',dateStyle:'medium'})+') ↗';
  }
  if(m.scholar && Number.isInteger(m.scholar.citations) && Number.isInteger(m.scholar.h)){
   byId('ncite').textContent=m.scholar.citations.toLocaleString('en');

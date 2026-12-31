@@ -57,21 +57,36 @@ def scopus():
             print('Scopus status:',status)
         except Exception:
             print('Scopus',view,'unavailable or invalid response')
-    if os.getenv('GITHUB_RUN_NUMBER')=='13':
-        url='https://api.elsevier.com/content/abstract/citation-count?doi=10.1371%2Fjournal.pone.0262305'
-        for fmt in ('image/jpeg','application/json'):
-            try:
-                req=urllib.request.Request(url,headers={**headers,'Accept':fmt})
-                with opener.open(req,timeout=15) as f:
-                    if fmt=='image/jpeg':
-                        print('Scopus badge JPEG:',f.read(3)==bytes([255,216,255]))
-                    else:
-                        print('Scopus citation metadata:',bool(json.load(f)))
-            except urllib.error.HTTPError as e:
-                print('Scopus paper',fmt,'HTTP',e.code)
-            except Exception:
-                print('Scopus paper',fmt,'unavailable')
     print('::warning::Keeping previous Scopus data. Check Elsevier permissions.')
+def badges(result,previous):
+    import base64,os
+    key=os.environ.get('SCOPUS_API_KEY','').strip()
+    today=datetime.datetime.now(datetime.timezone.utc).date()
+    valid=(today-datetime.timedelta(days=6)).isoformat()
+    items={k:v for k,v in previous.get('badges',{}).items() if v['date']>=valid}
+    result['badges']=items
+    if not key: return
+    dois=set(re.findall(r'class="pub-title" href="https://doi.org/([^"]+)"',Path('index.html').read_text().lower()))
+    dois.update(row['doi'] for row in result['extra'])
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self,*args): return None
+    opener=urllib.request.build_opener(NoRedirect)
+    for doi in sorted(dois):
+        if items.get(doi,{}).get('date')==today.isoformat(): continue
+        time.sleep(.5)
+        try:
+            url='https://api.elsevier.com/content/abstract/citation-count?'+urllib.parse.urlencode({'doi':doi})
+            req=urllib.request.Request(url,headers={'Accept':'image/jpeg','X-ELS-APIKey':key})
+            with opener.open(req,timeout=8) as f:
+                img=f.read(40001)
+            if img.startswith(bytes.fromhex('ffd8ff')) and img.endswith(bytes.fromhex('ffd9')) and len(img)<40000 and key.encode() not in img:
+                items[doi]=dict(date=today.isoformat(),jpeg=base64.b64encode(img).decode())
+        except urllib.error.HTTPError as e:
+            if e.code in (401,403,429): break
+        except Exception:
+            break
+    print('Scopus badges',len(items),'distinct images',len({x['jpeg'] for x in items.values()}))
+
 def openalex():
     a=get('authors/'+author)
     assert ident(a['orcid'])==orcid and ident(a['id'])==author
@@ -111,6 +126,7 @@ def main():
         result=previous.copy()
     sc=scopus() or previous.get('scopus')
     if sc: result['scopus']=sc
+    badges(result,previous)
     saved=scholar() or previous.get('scholar')
     if saved: result['scholar']=saved
     Path('metrics.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')
