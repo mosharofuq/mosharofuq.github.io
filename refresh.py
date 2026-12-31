@@ -27,6 +27,34 @@ def scholar():
     except Exception:
         print('::warning::Scholar refresh unavailable. Keeping last verified values.')
         return None
+def scopus_documents(opener,headers,uid):
+    endpoint='https://api.elsevier.com/content/search/scopus?'
+    total=None
+    counts={}
+    dois=set()
+    while total is None or len(counts)<total:
+        params=urllib.parse.urlencode({'query':'AU-ID('+uid+')','view':'STANDARD','count':25,'start':len(counts)})
+        with opener.open(urllib.request.Request(endpoint+params,headers=headers),timeout=20) as f:
+            page=json.load(f)['search-results']
+        n=int(page['opensearch:totalResults'])
+        if not 1<=n<=250 or total not in (None,n) or int(page['opensearch:startIndex'])!=len(counts):
+            raise ValueError('incomplete page')
+        total=n
+        if not page['entry']: raise ValueError('empty page')
+        for row in page['entry']:
+            eid=row['eid']
+            value=str(row['citedby-count'])
+            if not eid or eid in counts or not value.isdecimal(): raise ValueError('incomplete record')
+            counts[eid]=int(value)
+            dois.add((row.get('prism:doi') or '').lower())
+    base=set(re.findall(r'class="pub-title" href="https://doi.org/([^"]+)"',Path('index.html').read_text().lower()))
+    print('Scopus records:',total,'CV DOI matches:',len(base & dois))
+    if len(counts)!=total or len(base & dois)<5: raise ValueError('profile mismatch')
+    values=sorted(counts.values(),reverse=True)
+    h=sum(v>=i for i,v in enumerate(values,1))
+    if not h: raise ValueError('empty counts')
+    return dict(citations=sum(values),h=h,documents=total,method='documents',date=datetime.datetime.now(datetime.timezone.utc).date().isoformat())
+
 def scopus():
     import os
     key=os.environ.get('SCOPUS_API_KEY','').strip()
@@ -38,16 +66,14 @@ def scopus():
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self,*args): return None
     opener=urllib.request.build_opener(NoRedirect)
-    for view in ('METRICS','ENHANCED','BASIC'):
+    for view in ('SEARCH','METRICS'):
         try:
+            if view=='SEARCH': return scopus_documents(opener,headers,uid)
             url='https://api.elsevier.com/content/author/author_id/'+uid+'?view='+view
             with opener.open(urllib.request.Request(url,headers=headers),timeout=25) as f:
                 record=json.load(f)['author-retrieval-response'][0]
             core=record['coredata']
             if str(core['dc:identifier']).split(':')[-1]!=uid: raise ValueError()
-            if view=='BASIC':
-                print('Scopus BASIC confirmed author identity only. Metrics access required.')
-                break
             c=int(str(core['citation-count']))
             h=int(str(record.get('h-index',core.get('h-index'))))
             if h<1 or c<h*h: raise ValueError()

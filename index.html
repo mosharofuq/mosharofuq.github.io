@@ -105,7 +105,7 @@ async function syncProfile(){
  byId('updated').textContent='CV publication list + OpenAlex journal records · OpenAlex updated '+new Date(m.date+'T00:00:00Z').toLocaleDateString('en-AU',{timeZone:'UTC',dateStyle:'medium'});
  const sc=m.scopus;
  if(sc && Number.isInteger(sc.citations) && Number.isInteger(sc.h) && sc.h>0 && sc.citations>=sc.h**2 && Number.isFinite(Date.parse(sc.date))){
-  byId('scopusMetrics').textContent='Scopus · '+sc.citations.toLocaleString('en')+' citations, h-index '+sc.h+' ('+new Date(sc.date+'T00:00:00Z').toLocaleDateString('en-AU',{timeZone:'UTC',dateStyle:'medium'})+') ↗';
+  byId('scopusMetrics').textContent=(sc.method==='documents'?'Calculated from '+sc.documents+' Scopus records · ':'Scopus · ')+sc.citations.toLocaleString('en')+' citations, h-index '+sc.h+' ('+new Date(sc.date+'T00:00:00Z').toLocaleDateString('en-AU',{timeZone:'UTC',dateStyle:'medium'})+') ↗';
  }
  if(m.scholar && Number.isInteger(m.scholar.citations) && Number.isInteger(m.scholar.h)){
   byId('ncite').textContent=m.scholar.citations.toLocaleString('en');
