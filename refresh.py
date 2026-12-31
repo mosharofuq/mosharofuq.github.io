@@ -11,6 +11,21 @@ def get(path):
             if i==2: raise
             time.sleep(5)
 def ident(x): return (x or '').split('/')[-1]
+def scholar():
+    import os
+    key=os.environ.get('SERPAPI_KEY','').strip()
+    if not key: return None
+    params=urllib.parse.urlencode(dict(engine='google_scholar_author',author_id='vmFi0EsAAAAJ',hl='en',api_key=key))
+    try:
+        with urllib.request.urlopen('https://serpapi.com/search.json?'+params,timeout=30) as f:
+            d=json.load(f)
+        if d['search_parameters']['author_id']!='vmFi0EsAAAAJ': return None
+        table={k:v['all'] for row in d['cited_by']['table'] for k,v in row.items() if k in ('citations','h_index')}
+        if not all(type(table[k]) is int and table[k]>0 for k in ('citations','h_index')): return None
+        return dict(citations=table['citations'],h=table['h_index'],date=datetime.datetime.now(datetime.timezone.utc).date().isoformat())
+    except Exception:
+        print('::warning::Scholar refresh unavailable. Keeping last verified values.')
+        return None
 def main():
     a=get('authors/'+author)
     assert ident(a['orcid'])==orcid and ident(a['id'])==author
@@ -38,5 +53,8 @@ def main():
     print('CV DOI matches:',len(matches),'Additional journal records:',len(rows))
     result=dict(date=datetime.datetime.now(datetime.timezone.utc).date().isoformat(),citations=a['cited_by_count'],h=a['summary_stats']['h_index'],extra=rows)
     assert all(isinstance(result[k],int) and result[k]>=0 for k in ('citations','h'))
+    previous=json.loads(Path('metrics.json').read_text()) if Path('metrics.json').exists() else {}
+    saved=scholar() or previous.get('scholar')
+    if saved: result['scholar']=saved
     Path('metrics.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')
 if __name__=='__main__': main()

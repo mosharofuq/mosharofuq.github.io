@@ -100,6 +100,12 @@ async function syncProfile(){
  byId('sourceLabel').textContent='OpenAlex citations · h-index '+m.h+' ↗';
  byId('citeLink').href='https://openalex.org/authors/A5036848898';
  byId('updated').textContent='CV publication list + OpenAlex journal records · OpenAlex updated '+new Date(m.date+'T00:00:00Z').toLocaleDateString('en-AU',{timeZone:'UTC',dateStyle:'medium'});
+ if(m.scholar && Number.isInteger(m.scholar.citations) && Number.isInteger(m.scholar.h)){
+  byId('ncite').textContent=m.scholar.citations.toLocaleString('en');
+  byId('sourceLabel').textContent='Google Scholar citations · h-index '+m.scholar.h+' ↗';
+  byId('citeLink').href='https://scholar.google.com/citations?user=vmFi0EsAAAAJ';
+  byId('updated').textContent='Google Scholar updated '+m.scholar.date+' · OpenAlex '+m.citations+' citations, h-index '+m.h+' · Publication list checked '+m.date;
+ }
  totals();
 }
 syncProfile().catch(()=>{});
