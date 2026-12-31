@@ -38,13 +38,16 @@ def scopus():
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self,*args): return None
     opener=urllib.request.build_opener(NoRedirect)
-    for view in ('METRICS','ENHANCED'):
+    for view in ('METRICS','ENHANCED','BASIC'):
         try:
             url='https://api.elsevier.com/content/author/author_id/'+uid+'?view='+view
             with opener.open(urllib.request.Request(url,headers=headers),timeout=25) as f:
                 record=json.load(f)['author-retrieval-response'][0]
             core=record['coredata']
             if str(core['dc:identifier']).split(':')[-1]!=uid: raise ValueError()
+            if view=='BASIC':
+                print('Scopus BASIC confirmed author identity only. Metrics access required.')
+                break
             c=int(str(core['citation-count']))
             h=int(str(record.get('h-index',core.get('h-index'))))
             if h<1 or c<h*h: raise ValueError()
@@ -52,7 +55,10 @@ def scopus():
             return dict(citations=c,h=h,date=datetime.datetime.now(datetime.timezone.utc).date().isoformat())
         except urllib.error.HTTPError as e:
             print('Scopus',view,'HTTP',e.code)
-            if e.code in (401,429): break
+            body=e.read(8192).decode('utf8','ignore').upper()
+            status=next((x for x in ('AUTHENTICATION_ERROR','AUTHORIZATION_ERROR','INVALID_API_KEY','QUOTA_EXCEEDED','INVALID_INPUT','RESOURCE_NOT_FOUND','ACCESS_DENIED') if x in body),'unspecified')
+            print('Scopus status:',status)
+            if e.code==429 or status in ('INVALID_API_KEY','AUTHENTICATION_ERROR','QUOTA_EXCEEDED'): break
         except Exception:
             print('Scopus',view,'unavailable or invalid response')
     print('::warning::Keeping previous Scopus data. Check Elsevier permissions.')
