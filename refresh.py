@@ -22,6 +22,8 @@ def main():
     for w in data['results']:
         doi=(w.get('doi') or '').lower().removeprefix('https://doi.org/')
         if doi in base: matches.add(doi)
+        # Earlier records omitted from the author's curated December 2026 CV
+        if doi in {'10.12688/f1000research.109496.1','10.12688/f1000research.108664.1','10.20935/al1565'}: continue
         source=(w.get('primary_location') or {}).get('source') or {}
         if doi in seen or not re.fullmatch(r'10[.]\d{4,9}/\S+',doi) or w['is_retracted'] or source.get('type')!='journal' or w['type'] not in ('article','review','letter') or not w['display_name'] or not w['publication_year']: continue
         authors=w.get('authorships') or []
