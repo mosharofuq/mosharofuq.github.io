@@ -66,7 +66,7 @@ def scopus():
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self,*args): return None
     opener=urllib.request.build_opener(NoRedirect)
-    for view in ('SEARCH','METRICS'):
+    for view in ('METRICS','SEARCH'):
         try:
             if view=='SEARCH': return scopus_documents(opener,headers,uid)
             url='https://api.elsevier.com/content/author/author_id/'+uid+'?view='+view
@@ -84,6 +84,9 @@ def scopus():
             body=e.read(8192).decode('utf8','ignore').upper()
             status=next((x for x in ('AUTHENTICATION_ERROR','AUTHORIZATION_ERROR','INVALID_API_KEY','QUOTA_EXCEEDED','INVALID_INPUT','RESOURCE_NOT_FOUND','ACCESS_DENIED') if x in body),'unspecified')
             print('Scopus status:',status)
+            if e.code==403:
+                clues=('INVALID API KEY','INVALID APIKEY','NOT VALID FOR','EXCEED','REGISTERED','IP ADDRESS','INACTIVE','NOT AUTHORIZED','NOT ENABLED','REFERER','REFERRER','SUBSCRIPTION','ENTITLEMENT','NOT ALLOWED','CREDENTIALS','API KEY IS INVALID','APIKEY IS INVALID','NOT PERMITTED')
+                print('Access diagnostic:',[x for x in clues if x in body])
             if e.code==429 or status in ('INVALID_API_KEY','AUTHENTICATION_ERROR','QUOTA_EXCEEDED'): break
         except Exception:
             print('Scopus',view,'unavailable or invalid response')
